@@ -6,7 +6,7 @@
 
 ## Воспроизведение
 
-Из `homeworks/hw3`, с Docker Compose, Bash и Python 3 (для SVG):
+Из `homeworks/hw3`, с Docker Compose и Bash:
 
 ```sh
 export COMPOSE_PROJECT_NAME=hw3-hadoop-demo
@@ -34,7 +34,7 @@ make -f deploy/hadoop/Makefile hadoop-down        # сохраняет четы�
 
 Для full `events generate` создал **234 881 036 байт**: 4 760 314 строк, из них 4 759 838 валидных и 476 битых. В HDFS это семь блоков по 32 MiB и последний блок в 12 байт. До отказа у каждого блока три реплики на разных DataNode.
 
-![Блоки, размер и адреса трёх живых реплик](../evidence/hadoop/full-20261208T074405Z-T69AiJ/replicas.svg)
+![Блоки, размер и адреса трёх живых реплик](../evidence/screenshots/01-hdfs-blocks.png)
 
 Счётчики совпали в [первом full](../evidence/hadoop/full-20261208T072507Z-H99INY/counters.tsv) и [повторном full](../evidence/hadoop/full-20261208T074405Z-T69AiJ/counters.tsv):
 
@@ -46,7 +46,7 @@ make -f deploy/hadoop/Makefile hadoop-down        # сохраняет четы�
 
 На этом входе combiner действительно сработал: reducer получил всего 35 частичных сумм вместо одной пары на каждую валидную строку. [Количество и сумма по каждому из пяти типов](../evidence/hadoop/full-20261208T074405Z-T69AiJ/without-combiner.tsv) побайтово совпали во всех трёх задачах обоих полных прогонов.
 
-![Счётчики трёх Streaming-задач](../evidence/hadoop/full-20261208T074405Z-T69AiJ/counters.svg)
+![Счётчики трёх Streaming-задач](../evidence/screenshots/02-hadoop-counters.png)
 
 ### Отказ и восстановление
 
@@ -58,6 +58,6 @@ make -f deploy/hadoop/Makefile hadoop-down        # сохраняет четы�
 
 Гипотеза подтвердилась в обоих прогонах. SHA-256 при чтении всего файла на трёх и двух узлах: `553edd3521f750e2786834a5c5a1ea6be3c4ea2efd9bb51ff92caeb65dc1fb42`. При пересоздании контейнеров не изменились ни SHA-256, ни [размер и время изменения до](../evidence/hadoop/input-before-recreate.txt) и [после](../evidence/hadoop/input-after-recreate.txt). Init повторно использовал вход на сохранённых томах.
 
-![Живые узлы, недореплицированные и потерянные блоки, проверки чтения и задачи](../evidence/hadoop/full-20261208T074405Z-T69AiJ/recovery.svg)
+![Живые узлы, недореплицированные и потерянные блоки, проверки чтения и задачи](../evidence/screenshots/03-hdfs-recovery.png)
 
-[Исходные fsck, отчёты NameNode и логи задач](../evidence/hadoop/full-20261208T074405Z-T69AiJ/). Одна промежуточная попытка повтора достигла внешнего таймаута при старте combiner под эмуляцией amd64. После переключения механизма запуска дочерних процессов JVM на `VFORK` повтор завершился. Для каждой Streaming-задачи теперь действует отдельный лимит 240 секунд внутри контейнера.
+[Исходные fsck, отчёты NameNode и логи задач](../evidence/hadoop/full-20261208T074405Z-T69AiJ/). В промежуточном прогоне [лог задачи при остановленном DataNode](../evidence/hadoop/full-20261208T072852Z-Kk4rtm/one-node-down.log) заканчивается на строке запуска дочернего процесса. Итогового статуса и сообщения о таймауте в нём нет; причина остановки по этому логу не установлена. Следующий полный прогон завершился успешно. Для каждой Streaming-задачи теперь действует отдельный лимит 240 секунд внутри контейнера.

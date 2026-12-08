@@ -91,4 +91,3 @@ state restored 3
   printf '\nSHA-256 before = down: '; cat "$out/down.sha256"
   if [[ $mode == storage ]]; then echo 'Storage-only probe; Streaming NOT run'; else echo 'Reducer output and bad-row counter: MATCH'; fi
 } | tee "$out/recovery.txt"
-bash scripts/hadoop-images.sh "$out"
