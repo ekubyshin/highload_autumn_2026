@@ -51,7 +51,7 @@ func TestRedisLeaderboard(t *testing.T) {
 	const key = "hw3:test:leaderboard"
 	check("appendonly\nyes", "CONFIG", "GET", "appendonly")
 	check("3", "ZADD", key, "5", "5", "200", "200", "11", "11")
-	check("0", "ZADD", key, "11", "11")
+	check("211", "ZADD", key, "XX", "INCR", "200", "11")
 	check("3", "ZCARD", key)
-	check("200\n200\n11\n11\n5\n5", "ZREVRANGE", key, "0", "9", "WITHSCORES")
+	check("11\n211\n200\n200\n5\n5", "ZREVRANGE", key, "0", "9", "WITHSCORES")
 }

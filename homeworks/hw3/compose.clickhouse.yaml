@@ -12,8 +12,9 @@ services:
     volumes:
       - clickhouse-data:/var/lib/clickhouse
       - ./deploy/clickhouse/init:/docker-entrypoint-initdb.d:ro
+      - ./scripts/clickhouse-ready.sh:/usr/local/bin/clickhouse-ready.sh:ro
     healthcheck:
-      test: ['CMD-SHELL', 'grep -q clickhouse /proc/1/comm && clickhouse-client --password "$${CLICKHOUSE_PASSWORD}" -q "SELECT count() = 10000000 FROM events" | grep -qx 1']
+      test: ['CMD', 'sh', '/usr/local/bin/clickhouse-ready.sh']
       interval: 5s
       timeout: 4s
       start_period: 2m

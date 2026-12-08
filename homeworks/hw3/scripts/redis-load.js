@@ -5,7 +5,6 @@ import { Counter, Trend } from 'k6/metrics';
 const client = new redis.Client('redis://redis:6379');
 const key = 'hw3:test:leaderboard';
 const n = Number(__ENV.REDIS_USERS);
-const expectedTop = Array.from({ length: 20 }, (_, i) => String(n - Math.floor(i / 2)));
 const iterations = Number(__ENV.REDIS_ITERATIONS);
 const commands = ['zadd', 'zrevrange'];
 const metrics = {};
@@ -34,9 +33,23 @@ async function measure(name, args, valid) {
 
 export default async function () {
   const id = 1 + exec.scenario.iterationInTest % n;
-  await measure('zadd', [key, id, String(id)], result => result === 0);
-  await measure('zrevrange', [key, 0, 9, 'WITHSCORES'], result =>
-      Array.isArray(result) && result.length === expectedTop.length && expectedTop.every((value, i) => result[i] === value));
+  await measure('zadd', [key, 'XX', 'INCR', n, String(id)], result => {
+    const gain = Number(result) - id;
+    return gain >= n && Number.isSafeInteger(gain / n);
+  });
+  await measure('zrevrange', [key, 0, 9, 'WITHSCORES'], result => {
+    if (!Array.isArray(result) || result.length !== 20) return false;
+    let previous = Infinity;
+    const seen = new Set();
+    for (let i = 0; i < result.length; i += 2) {
+      const member = Number(result[i]), score = Number(result[i + 1]);
+      if (!Number.isInteger(member) || member < 1 || member > n || seen.has(member) ||
+          !(score < previous && score >= member && Number.isSafeInteger((score - member) / n))) return false;
+      seen.add(member);
+      previous = score;
+    }
+    return true;
+  });
 }
 
 export function handleSummary(data) {

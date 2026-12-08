@@ -53,6 +53,16 @@ class RedisExperimentTest(unittest.TestCase):
                 self.assertNotEqual(redis_id, compose('ps', '-q', 'redis'))
                 self.assertEqual(initial, sibling_state())
 
+                # Partial first round; then a partial third round with more VUs than members.
+                for vus, iterations, top in [(1, 1, '1:11 10:10'), (12, 23, '3:33 2:32 1:31 10:30')]:
+                    with self.subTest(vus=vus, iterations=iterations):
+                        env.update(REDIS_VUS=str(vus), REDIS_ITERATIONS=str(iterations))
+                        reports, _ = experiment(0)
+                        persistence = (reports / '03-persistence.txt').read_text()
+                        self.assertEqual(persistence.count('actual  : ' + top), 2)
+                        self.assertEqual(persistence.count('Full ranking matched: 10'), 2)
+                env.update(REDIS_VUS='2', REDIS_ITERATIONS='20')
+
                 js = root / 'scripts/redis-load.js'
                 original = js.read_text()
                 for iterations, report in [(20, '02-load.txt'), (1, 'smoke.txt')]:

@@ -13,6 +13,8 @@ vus = int(os.getenv('REDIS_VUS', '10'))
 iterations = int(os.getenv('REDIS_ITERATIONS', '5000'))
 if not (10 <= n <= 100000 and 1 <= vus <= iterations):
     raise SystemExit('Require 10 <= REDIS_USERS <= 100000 and 1 <= REDIS_VUS <= REDIS_ITERATIONS')
+if n + iterations > 2**53 - 1:
+    raise SystemExit('Require REDIS_USERS + REDIS_ITERATIONS <= 2^53 - 1 for exact integer scores')
 out = ROOT / 'evidence/redis' / datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
 out.mkdir(parents=True)
 print(out, flush=True)
@@ -53,14 +55,17 @@ def record(file, text):
 
 def verify(stage):
     card = cli('ZCARD', KEY)
-    raw = cli('ZREVRANGE', KEY, '0', '9', 'WITHSCORES').splitlines()
-    expected = [str(x) for x in range(n, n-10, -1) for _ in range(2)]
+    raw = cli('ZREVRANGE', KEY, '0', '-1', 'WITHSCORES').splitlines()
+    rounds, extra = divmod(iterations, n)
+    ranking = sorted(((i + n * (rounds + (i <= extra)), i) for i in range(1, n+1)), reverse=True)
+    expected = [str(x) for score, member in ranking for x in (member, score)]
     record('03-persistence.txt', f'{stage}  container={compose("ps", "-q", "redis")[:12]}\n'
            f'ZCARD expected={n} actual={card}\n' + '\n'.join(
-               label + ': ' + ' '.join(f'{a}:{b}' for a,b in zip(items[::2], items[1::2]))
+               label + ': ' + ' '.join(f'{a}:{b}' for a,b in zip(items[:20:2], items[1:20:2]))
                for label, items in [('expected', expected), ('actual  ', raw)]))
     if card != str(n) or raw != expected:
         raise SystemExit('Leaderboard mismatch')
+    record('03-persistence.txt', f'Full ranking matched: {n} member:score pairs')
 
 
 compose('up', '-d', '--wait', 'redis')
@@ -69,6 +74,7 @@ for first in range(1, n+1, 1000):
     entries = [str(i) for i in range(first, min(first+1000, n+1)) for _ in range(2)]
     cli('ZADD', KEY, *entries)
 load('smoke.txt', 1, 1)
+cli('ZADD', KEY, 'XX', '1', '1')  # Undo the smoke iteration before measuring.
 before = counts()
 load('02-load.txt', vus, iterations)
 after = counts()
@@ -77,7 +83,7 @@ settings = dict(zip(config[::2], config[1::2]))
 record('01-settings.txt', f'project={project or "Compose default"}  Redis 7.4.2 / k6 0.57.0\nusers={n} vus={vus} iterations={iterations}\n' +
        '\n'.join(f'{k}={v}' for k,v in settings.items()) + '\nINFO commandstats (after smoke -> after load)\n' +
        '\n'.join(f'{k}: {before[k]} -> {after[k]}  delta={after[k]-before[k]}' for k in before))
-for key, expected in {'appendonly': 'yes', 'maxmemory': str(128 * 1024**2), 'maxmemory-policy': 'noeviction'}.items():
+for key, expected in {'appendonly': 'yes', 'appendfsync': 'everysec', 'maxmemory': str(128 * 1024**2), 'maxmemory-policy': 'noeviction'}.items():
     if settings.get(key) != expected:
         raise SystemExit(f'Redis {key}: expected {expected}, got {settings.get(key)!r}')
 if any(after[k]-before[k] != iterations for k in before):

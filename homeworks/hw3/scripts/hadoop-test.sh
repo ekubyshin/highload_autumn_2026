@@ -10,6 +10,21 @@ reject() {
   grep -F "$message" "$root/error" >/dev/null
 }
 
+# Readiness must not accept either condition on its own, or trust output from a failed RPC.
+hdfs() {
+  case "$*" in
+    'dfsadmin -safemode get') echo "Safe mode is ${mode:-OFF}";;
+    'dfsadmin -report') echo "Live datanodes (${nodes:-3}):"; return "${report_status:-0}";;
+    *) return 2;;
+  esac
+}
+export -f hdfs
+ready() { bash scripts/hadoop-ready.sh; }
+ready
+mode=ON reject 'Safe mode is ON' ready
+nodes=2 reject 'Live datanodes (2):' ready
+if report_status=1 ready; then echo 'accepted failed report' >&2; exit 1; fi
+
 # Exercise the real init control flow against an isolated filesystem.
 hdfs() {
   if [[ $1 == dfsadmin ]]; then

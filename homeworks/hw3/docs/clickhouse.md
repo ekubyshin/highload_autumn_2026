@@ -16,9 +16,9 @@ docker compose up -d --wait --wait-timeout 180 clickhouse
 ./scripts/clickhouse-check.sh
 ```
 
-Обязательны оба пароля. Порты привязаны к loopback: HTTP `CLICKHOUSE_HTTP_PORT` (8123), native `CLICKHOUSE_NATIVE_PORT` (9000); при конфликте задайте свободные. Скрипты используют `compose exec`, назначения портов им не нужны. `healthy` означает, что основной сервер отвечает и в `events` ровно 10 млн строк. Для диагностики: `docker compose logs clickhouse`.
+Обязательны оба пароля. Порты привязаны к loopback: HTTP `CLICKHOUSE_HTTP_PORT` (8123), native `CLICKHOUSE_NATIVE_PORT` (9000); при конфликте задайте свободные. Скрипты используют `compose exec`, назначения портов им не нужны. `healthy` означает, что основной сервер отвечает и в `events` не менее 10 млн строк. Для диагностики: `docker compose logs clickhouse`.
 
-Для шага ClickHouse в `make ready` используйте `./scripts/clickhouse-check.sh --ready`: он проверяет параметры seed и доли типов событий от `default`, не расходуя квоту `analyst_ro`. Полную проверку запускайте отдельно без `--ready`: она дополнительно проверяет доступ аналитика, его настройки, назначение квоты и запрет INSERT. При исчерпанной квоте полная проверка может не пройти до следующего часового интервала; это не означает, что сервер не готов.
+Для шага ClickHouse в `make ready` используйте `./scripts/clickhouse-check.sh --ready`: он запускает тот же healthcheck от `default`, не расходуя квоту `analyst_ro`. Последующие вставки, в том числе за новый месяц, не нарушают готовность. На исходном seed запускайте полную проверку без `--ready`: она сверяет точные параметры seed и доли типов событий, а также проверяет доступ аналитика, его настройки, назначение квоты и запрет INSERT. При исчерпанной квоте полная проверка может не пройти до следующего часового интервала; это не означает, что сервер не готов.
 
 **Цели общего Makefile:** `clickhouse-check` → `./scripts/clickhouse-check.sh`; `clickhouse-analytics` → `./scripts/clickhouse-analytics.sh`; `integration` → `go test -tags=integration -count=1 ./integration`. Только ClickHouse: `go test -tags=integration -count=1 -run '^TestClickHouseEvents$' ./integration`. Тест не требует запущенного Compose или паролей; проверен с `github.com/testcontainers/testcontainers-go v0.44.0`.
 

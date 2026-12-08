@@ -25,6 +25,8 @@ compose run --name "$job" -T hadoop-init 'exit 0'
 expect_failure 'container not found'
 docker rm "$job" >/dev/null
 export INIT_STATUS=0
+compose create hadoop-init
+expect_failure 'is created'
 compose up -d
 wait_init & waiter=$!
 compose exec -T hadoop-init touch /tmp/finish

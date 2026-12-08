@@ -5,7 +5,7 @@ up:
 	$(MAKE) ready
 ready:
 	sh scripts/wait-hadoop-init.sh
-	@docker compose exec -T namenode timeout -k 5s 30s hdfs dfsadmin -report | grep -Fx 'Live datanodes (3):' || { echo 'HDFS not ready: NameNode did not report three live DataNodes within 30s' >&2; exit 1; }
+	@docker compose exec -T namenode timeout -k 5s 30s sh -s < scripts/hadoop-ready.sh || { echo 'HDFS not ready: expected safe mode OFF and three live DataNodes (30s deadline)' >&2; exit 1; }
 	docker compose up -d --wait --wait-timeout 180 clickhouse redis
 	./scripts/clickhouse-check.sh --ready
 down:
